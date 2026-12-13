@@ -1,0 +1,4 @@
+muhely-db-config.php
+.env
+.env.*
+*.local.php
