@@ -6,8 +6,9 @@ header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 header('Vary: Origin');
 function out(int $s,array $a): never {http_response_code($s);echo json_encode($a,JSON_UNESCAPED_UNICODE);exit;}
-if(($_SERVER['HTTP_ORIGIN']??'')!=='https://bsuszter.github.io')out(403,['error'=>'Tiltott eredet.']);
-header('Access-Control-Allow-Origin: https://bsuszter.github.io');
+$origin=$_SERVER['HTTP_ORIGIN']??'';
+if(!in_array($origin,['https://bsuszter.github.io','https://interaktivfeladat.hu'],true))out(403,['error'=>'Tiltott eredet.']);
+header('Access-Control-Allow-Origin: '.$origin);
 header('Access-Control-Allow-Methods: POST, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type');
 if($_SERVER['REQUEST_METHOD']==='OPTIONS'){http_response_code(204);exit;}
