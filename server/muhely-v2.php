@@ -16,6 +16,8 @@ if($_SERVER['REQUEST_METHOD']!=='POST')out(405,['error'=>'POST szükséges.']);
 function idok($s): bool{return is_string($s)&&preg_match('/^[a-f0-9]{32}$/D',$s)===1;}
 function title($s): string{if(!is_string($s)||trim($s)===''||strlen($s)>120||!preg_match('//u',$s))out(400,['error'=>'Érvénytelen cím.']);return trim($s);}
 function token(): string{return bin2hex(random_bytes(32));}
+// Derive a stable invite from a private server key and a per-room random nonce.
+function inviteToken(string $room,string $nonce,string $secret): string{return hash_hmac('sha256','km2-invite-v1:'.$room.':'.$nonce,$secret);}
 function directory(string $p): void{if(!is_dir($p)&&!@mkdir($p,0700)&&!is_dir($p))throw new RuntimeException();if(is_link($p))throw new RuntimeException();}
 $db=null;$newfile=null;
 try{
@@ -34,21 +36,35 @@ try{
  $db->exec('CREATE TABLE IF NOT EXISTS km2_rooms (id CHAR(32) PRIMARY KEY, title VARCHAR(120) NOT NULL, invite_hash CHAR(64) NOT NULL UNIQUE, active TINYINT NOT NULL DEFAULT 1) ENGINE=InnoDB');
  $db->exec('CREATE TABLE IF NOT EXISTS km2_items (id CHAR(32) PRIMARY KEY, room CHAR(32) NOT NULL, title VARCHAR(120) NOT NULL, mime VARCHAR(32) NOT NULL, bytes INT UNSIGNED NOT NULL, created TIMESTAMP DEFAULT CURRENT_TIMESTAMP, INDEX(room)) ENGINE=InnoDB');
  $db->exec('CREATE TABLE IF NOT EXISTS km2_guard (id INT PRIMARY KEY) ENGINE=InnoDB');
+ $db->exec('CREATE TABLE IF NOT EXISTS km2_invites (room CHAR(32) PRIMARY KEY, nonce CHAR(64) NOT NULL) ENGINE=InnoDB');
  $db->exec('INSERT IGNORE INTO km2_guard VALUES (1)');
  }
  if($teacher&&$action==='rooms')out(200,['rooms'=>$db->query('SELECT id,title,active FROM km2_rooms ORDER BY title')->fetchAll(PDO::FETCH_ASSOC)]);
  if($teacher&&$action==='create'){
- $name=title($a['title']??null);$id=bin2hex(random_bytes(16));$t=token();
+ $name=title($a['title']??null);$id=bin2hex(random_bytes(16));$nonce=token();$t=inviteToken($id,$nonce,$secret);
  $db->beginTransaction();$db->query('SELECT id FROM km2_guard WHERE id=1 FOR UPDATE')->fetchColumn();
  if((int)$db->query('SELECT COUNT(*) FROM km2_rooms')->fetchColumn()>=20){$db->rollBack();out(409,['error'=>'Legfeljebb 20 műhely.']);}
- $q=$db->prepare('INSERT INTO km2_rooms VALUES (?,?,?,1)');$q->execute([$id,$name,hash('sha256',$t)]);$db->commit();out(201,['id'=>$id,'invite'=>$t]);
+ $q=$db->prepare('INSERT INTO km2_rooms VALUES (?,?,?,1)');$q->execute([$id,$name,hash('sha256',$t)]);$q=$db->prepare('INSERT INTO km2_invites (room,nonce) VALUES (?,?)');$q->execute([$id,$nonce]);$db->commit();out(201,['id'=>$id,'invite'=>$t]);
  }
  $room=$a['room']??'';
  if(!idok($room))out(400,['error'=>'Érvénytelen műhely.']);
  $q=$db->prepare('SELECT * FROM km2_rooms WHERE id=?');$q->execute([$room]);$r=$q->fetch(PDO::FETCH_ASSOC);
  if(!$r||(!$teacher&&(!(int)$r['active']||!hash_equals($r['invite_hash'],hash('sha256',$key)))))out(403,['error'=>'A műhely nem elérhető.']);
+ if($teacher&&$action==='invite'){
+ $q=$db->prepare('SELECT r.invite_hash,i.nonce FROM km2_rooms r LEFT JOIN km2_invites i ON i.room=r.id WHERE r.id=?');$q->execute([$room]);$current=$q->fetch(PDO::FETCH_ASSOC);
+ $t=is_string($current['nonce']??null)?inviteToken($room,$current['nonce'],$secret):null;
+ if($t!==null&&!hash_equals($current['invite_hash'],hash('sha256',$t)))$t=null;
+ out(200,['invite'=>$t]);
+ }
  if($teacher&&$action==='rotate'){
- $t=token();$q=$db->prepare('UPDATE km2_rooms SET invite_hash=?,active=1 WHERE id=?');$q->execute([hash('sha256',$t),$room]);out(200,['invite'=>$t]);
+ $nonce=token();$t=inviteToken($room,$nonce,$secret);
+ $db->beginTransaction();
+ $q=$db->prepare('UPDATE km2_rooms SET invite_hash=? WHERE id=?');$q->execute([hash('sha256',$t),$room]);
+ $q=$db->prepare('INSERT INTO km2_invites (room,nonce) VALUES (?,?) ON DUPLICATE KEY UPDATE nonce=?');$q->execute([$room,$nonce,$nonce]);
+ $db->commit();out(200,['invite'=>$t]);
+ }
+ if($teacher&&$action==='reopen'){
+ $q=$db->prepare('UPDATE km2_rooms SET active=1 WHERE id=?');$q->execute([$room]);out(200,['ok'=>true]);
  }
  if($teacher&&$action==='close'){
  $q=$db->prepare('UPDATE km2_rooms SET active=0 WHERE id=?');$q->execute([$room]);out(200,['ok'=>true]);
