@@ -1,7 +1,13 @@
 # Közös műhely
 
-Jelenleg tárhely-kompatibilitási próba (4. lépés).
+A közös elemtár és a tanári műhelykezelés az Animációs rendszer része.
 
-GitHub Pages: a main ág /docs könyvtárából. A server/muhely-proba-4.php fájl helye a tárhelyen: public_html/muhely-proba/muhely-proba-4.php.
+## Aktív tárhelyi változat (0.3.6)
 
-A próba GET és JSON POST kommunikációt ellenőriz, nem tárol adatot. A CORS nem helyettesíti a hitelesítést. A valódi adatbázis-konfiguráció és jelszavak nem kerülhetnek a repóba. A teszt végén a nyilvános próbaállományokat távolítsuk el.
+- Tanári belépési pont: https://interaktivfeladat.hu/animacios-rendszer/kozosmuhely/
+- A `server/index.html`, `server/.htaccess` és `server/muhely-v2.php` célmappája: `/public_html/animacios-rendszer/kozosmuhely/`.
+- A `.htaccess` a korábbi `muhely-rendszer.html` tárhelyi címre érkező kéréseket az új indexre irányítja; megtartandó.
+- A PHP-konfiguráció és képtár a webgyökéren kívül marad. Tanári kód, adatbázis-belépési adat és meghívók nem kerülhetnek a repóba.
+- A korábbi GitHub Pages próbaoldalak a `docs/` mappában megmaradnak a régi címek miatt. Nem ezek az aktív tárhelyi felület forrásai.
+
+A teljes rendszer telepítési térképe: [TELEPITES.md](https://github.com/bsuszter/animacios-studio/blob/main/TELEPITES.md).
