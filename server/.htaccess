@@ -1,0 +1,4 @@
+# Csak az animacios-rendszer/kozosmuhely regi probacime.
+<IfModule mod_alias.c>
+    RedirectMatch 302 "^/animacios-rendszer/kozosmuhely/muhely-rendszer\.html$" "/animacios-rendszer/kozosmuhely/"
+</IfModule>
