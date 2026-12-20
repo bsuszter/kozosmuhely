@@ -31,30 +31,6 @@ try{
  if(!is_string($key)||strlen($key)>256||!is_string($secret)||strlen($secret)<20)out(401,['error'=>'Hozzáférés megtagadva.']);
  $teacher=hash_equals($secret,$key);
  $action=$a['action']??'';
- // Teacher-only, fixed 4×4 two-frame animation: no upload, no DB or filesystem writes.
- if($teacher&&$action==='gif_capability'){
-  if(!class_exists('Imagick'))out(200,['gif'=>false,'reason'=>'missing']);
-  $source=null;$frames=null;$check=null;
-  try{
-   if(!in_array('GIF',Imagick::queryFormats('GIF'),true))throw new RuntimeException();
-   $source=new Imagick();
-   $source->readImageBlob(base64_decode('R0lGODlhBAAEAIEAAAAAAP9aeAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQJCgAAACwAAAAABAAEAAAICwABCAQQYKBBgwEBACH5BAkUAAAALAEAAQABAAEAgQAAAP9aeAAAAAAAAAgEAAMEBAA7',true));
-   if($source->getNumberImages()!==2)throw new RuntimeException();
-   $frames=$source->coalesceImages();
-   foreach($frames as $frame){$frame->stripImage();$frame->setImageFormat('GIF');}
-   $frames->setFirstIterator();
-   $encoded=$frames->getImagesBlob();
-   if(strlen($encoded)>65536)throw new RuntimeException();
-   $check=new Imagick();$check->readImageBlob($encoded);
-   if($check->getNumberImages()!==2)throw new RuntimeException();
-   $check->setFirstIterator();$delay1=$check->getImageDelay();
-   $check->nextImage();$delay2=$check->getImageDelay();
-   if($delay1!==10||$delay2!==20)throw new RuntimeException();
-   $result=['gif'=>true,'reason'=>'ok'];
-  }catch(Throwable $e){$result=['gif'=>false,'reason'=>'failed'];}
-  finally{foreach([$check,$frames,$source] as $im){if($im instanceof Imagick){$im->clear();$im->destroy();}}}
-  out(200,$result);
- }
  if(!$teacher&&(!preg_match('/^[a-f0-9]{64}$/D',$key)||!in_array($action,['list','upload','download'],true)))out(403,['error'=>'Hozzáférés megtagadva.']);
  $db=new PDO('mysql:host='.$cfg['host'].';dbname='.$cfg['database'].';charset=utf8mb4',$cfg['user'],$cfg['password'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_TIMEOUT=>3,PDO::ATTR_EMULATE_PREPARES=>false]);
  // The teacher initializes the schema; student requests never create tables.
