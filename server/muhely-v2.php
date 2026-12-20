@@ -19,9 +19,11 @@ function token(): string{return bin2hex(random_bytes(32));}
 // Derive a stable invite from a private server key and a per-room random nonce.
 function inviteToken(string $room,string $nonce,string $secret): string{return hash_hmac('sha256','km2-invite-v1:'.$room.':'.$nonce,$secret);}
 function directory(string $p): void{if(!is_dir($p)&&!@mkdir($p,0700)&&!is_dir($p))throw new RuntimeException();if(is_link($p))throw new RuntimeException();}
+// The new grouped deployment and the original API share private data outside public_html.
+$home=(basename(__DIR__)==='kozosmuhely'&&basename(dirname(__DIR__))==='animacios-rendszer')?dirname(__DIR__,3):dirname(__DIR__,2);
 $db=null;$newfile=null;
 try{
- $cfg=require dirname(__DIR__,2).'/muhely-db-config.php';
+ $cfg=require $home.'/muhely-db-config.php';
  $raw=file_get_contents('php://input',false,null,0,1400001);
  if($raw===false||strlen($raw)>1400000)out(413,['error'=>'Túl nagy kérés.']);
  $a=json_decode($raw,true,16,JSON_THROW_ON_ERROR);
@@ -72,7 +74,7 @@ try{
  if($action==='list'){
  $q=$db->prepare('SELECT id,title,mime,bytes FROM km2_items WHERE room=? ORDER BY created DESC,id DESC');$q->execute([$room]);out(200,['title'=>$r['title'],'items'=>$q->fetchAll(PDO::FETCH_ASSOC)]);
  }
- $root=dirname(__DIR__,2).'/kozosmuhely-adatok';
+ $root=$home.'/kozosmuhely-adatok';
  if($action==='upload'){
  $name=title($a['title']??null);$b=$a['image']??null;
  if(!is_string($b)||($img=base64_decode($b,true))===false||strlen($img)>1048576||strlen($img)<16)out(400,['error'=>'Legfeljebb 1 MiB-os kép.']);
